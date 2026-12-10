@@ -3,25 +3,46 @@
 AI-powered resume builder: paste a job description and get an ATS-optimized,
 tailored resume generated from your master resume. Includes AI cover letters,
 an AI resume editor with natural-language instructions, PDF export across six
-templates, and subscription billing via Stripe.
+templates, role/permission management, and subscription billing via Stripe.
+
+> **Current state (2026-12-10):** `npm run lint` clean · `npm test` **288 passing tests** across 27 files · `npm run build` clean (46 static/dynamic routes).
+
+## 🤖 Guide for AI Agents & Contributors
+
+Read these first before modifying code:
+
+- **[`AGENTS.md`](AGENTS.md)** — Mandatory working rules: always greet **Sukhjot**, update `docs/architecture.md` and `docs/suggestions.md` on every change, and follow the **PermissionGate & Authorization Standard (§1–27)**.
+- **[`docs/architecture.md`](docs/architecture.md)** — Always-current file/function inventory and env vars.
+- **[`docs/suggestions.md`](docs/suggestions.md)** — Open improvements, feature ideas, and resolved vulnerability log.
+- **[`docs/audit.md`](docs/audit.md)** & **[`docs/to-do.md`](docs/to-do.md)** — Open audit follow-ups and prioritized task backlog.
+
+### Key Architectural Invariants
+- **Authoritative Server-Side RBAC + Server-Derived Client Capabilities:**
+  - Every API route enforces permissions against the live MongoDB `roles` store via `requirePermission` / `checkPermissionDB` (`src/lib/accessControl.js`) and fails **closed** on DB outages (never widens access to compile-time `ROLE_PERMISSIONS`).
+  - Only numeric rank `0` (`ROLES.ADMIN`, checked via `isRootAdmin`) holds unrestricted root authority; `isAdmin`/`ALL` flags on lower roles are ignored.
+  - `GET`/`PUT /api/user/profile` attach server-derived `capabilities` + `authorizationVersion` with `Cache-Control: no-store`. `AuthContext` (`src/context/AuthContext.js`), `checkPermission` / `checkAllPermissions` / `checkAnyPermission`, and `PermissionGate` (`src/components/common/PermissionGate.js`) evaluate strictly against `user.capabilities` — never compile-time constants — and fail closed while loading or unauthenticated.
+  - `src/lib/accessControl.js` is imported by client components and must **never** include top-level Node-only imports (e.g., `node:crypto`).
+- **Passwordless Brevo OTP Auth:** `POST /api/auth/otp` generates a 6-digit code (`100000`–`999999`), sends HTML + instant magic link + plain-text fallback via Brevo, and rolls back OTP/cooldown state if Brevo fails. `POST /api/auth/verify-otp` issues HS256-pinned HttpOnly access + rotating refresh cookies (`src/proxy.js`).
+- **AI Routing:** Every AI task routes through `src/lib/ai/config.js` (`deepseek:deepseek-flash` by default, overridable via `AI_TASK_*`).
+- **Verification commands:** `npm run lint` · `npm test` · `npm run build`.
 
 ## Tech Stack
 
 - **Next.js 16** (App Router) + **React 19** + Tailwind CSS v4
 - **MongoDB** via Mongoose · **Stripe** subscriptions · Brevo email OTP auth
 - **DeepSeek / Gemini** AI providers (per-task routing, see `src/lib/ai/config.js`)
-- JWT access/refresh tokens in HttpOnly cookies, rotated at the edge (`src/proxy.js`)
+- JWT access/refresh tokens (HS256-pinned) in HttpOnly cookies, rotated at the edge (`src/proxy.js`)
 
 ## Getting Started
 
 ```bash
 npm install
 cp .env.example .env.local  # fill in the values below before seeding
-node scripts/seed.mjs   # required once per fresh DB (permissions & roles)
-npm run dev             # http://localhost:3000
+node scripts/seed.mjs       # required once per fresh DB (permissions & roles)
+npm run dev                 # http://localhost:3000
 ```
 
-Environment variables and fresh-database setup are listed below. The file/function
+Environment variables and fresh-database setup are listed below. The complete file/function
 inventory is in [`docs/architecture.md`](docs/architecture.md).
 
 ## Environment variables
@@ -78,7 +99,7 @@ to `gemini:YOUR_SUPPORTED_MODEL_ID`. Task routing currently comes from code and
 environment overrides; there is no runtime admin model selector in this branch.
 
 ```dotenv
-MONGODB_URI=mongodb+srv://USER:PASSWORD@CLUSTER/resume_builder?retryWrites=true&w=majority
+MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/resume_builder?retryWrites=true&w=majority
 ACCESS_TOKEN_SECRET=REPLACE_WITH_RANDOM_ACCESS_SECRET
 REFRESH_TOKEN_SECRET=REPLACE_WITH_DIFFERENT_REFRESH_SECRET
 BREVO_API_KEY=REPLACE_WITH_BREVO_KEY
@@ -108,11 +129,10 @@ output at build time, so changes require a rebuild/redeploy.
 | `MANAGER_MODULE` | Delivery measurement script's integration-module override; defaults to `../src/lib/manager/index.js`. |
 | `MEASURE_CHUNK` | Measurement entries per paced chunk; defaults to `20`. |
 | `MEASURE_GAP_MS` | Measurement delay between chunks; defaults to `100` ms. |
-| `TEST_LOGIN_BYPASS` | Existing temporary local-only testing switch: exact `local-only`. Leave unset in deployments; production refuses the bypass. |
 
 The Manager checker also uses the project keys in the integration section below.
 `NODE_ENV`, `NEXT_RUNTIME` and `VERCEL_GIT_COMMIT_SHA` are supplied by the framework/platform.
-`AUTH_SECRET`, `OPENAI_API_KEY` and `RESEND_API_KEY` are not used by this app.
+`AUTH_SECRET`, `OPENAI_API_KEY`, `RESEND_API_KEY`, and `EMAIL_FROM` are not used by this app (Resume Builder uses `BREVO_SENDER_EMAIL`).
 
 ### Fresh database setup
 
@@ -131,6 +151,8 @@ come from code; no plan or credit rows need manual seeding on an empty database.
 | `npm run build` | Production build |
 | `npm run start` | Serve production build |
 | `npm run lint` | ESLint |
+| `npm test` | Run the full Vitest suite (288 tests across 27 files) |
+| `npm run manager:check` | Verify live Manager log/analytics wiring |
 | `node scripts/seed.mjs` | Seed permissions/roles collections |
 
 ## Documentation
