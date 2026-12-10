@@ -64,17 +64,9 @@ webhook.
 _(The 2026-09-26 entry claiming "no open vulnerabilities" was wrong: the three
 findings above existed in the tree at that time.)_
 
-### 2026-11-05 — Client permission gates resolve from compile-time role map (OPEN)
+### 2026-11-05 — Client permission gates resolve from compile-time role map (**FIXED 2026-12-10**)
 
-`PermissionGate` and the new cover-letter/history page guards call the synchronous
-`checkPermission`, which reads `ROLE_PERMISSIONS` from `src/lib/constants.js`. The
-server authorizes from the live database policy. If an admin changes a role grant
-(or a store outage triggers fail-closed server behavior), the client can briefly
-show the opposite state from the API. This is a UX/consistency risk rather than a
-server bypass, but it violates the preferred “server-derived capabilities” model.
-Recommended: expose an `authorizationVersion` + effective `capabilities` array in
-`/api/user/profile` and have the client gate read those instead of rebuilding
-policy from constants.
+`/api/user/profile` (`GET` and `PUT`) now returns live server-derived `capabilities` and `authorizationVersion` (computed via `getEffectivePermissionsDB` with `Cache-Control: no-store`), exposed through `AuthContext` (`cache: 'no-store'`). `checkPermission` (plus new `checkAllPermissions` and `checkAnyPermission`) strictly evaluates `user.capabilities` and fails closed when capabilities are missing or loading — never falling back to compile-time `ROLE_PERMISSIONS`. `PermissionGate` now supports `loading`, `loadingFallback`, `allOf`, and `anyOf`, `src/app/profile/page.js` passes the full `profileUser` into `PermissionGate` and `TemplateViewer`, `src/app/ai-edit/page.js` skips unauthorized fetches, and `src/app/admin/permissions/page.js` refreshes `AuthContext` after saving role changes. Regression coverage: `tests/accessControl.test.js`, `tests/profileAuthorization.test.js`, and `tests/permissionGate.test.jsx`.
 
 ## 🟡 New Features
 
@@ -84,14 +76,9 @@ policy from constants.
 
 ## 🟢 Improvements
 
-### 2026-11-05 — Billing failures are silent on the Plan & Credits tab (OPEN)
+### 2026-11-05 — Billing failures are silent on the Plan & Credits tab (**FIXED 2026-12-10**)
 
-`handleUpgrade` and `handleManageSubscription` set the shared `error` state, but
-the profile page renders that alert only inside the Details tab. A user on Plan &
-Credits gets no visible feedback when checkout/portal creation fails (for example
-`503 Billing is not configured`). Payments were intentionally not exercised in
-this pass. Recommended: render the error banner in the subscription tab too, or
-surface a safe toast (“Billing is not configured. Please try again later.”).
+`src/app/profile/page.js` now renders the `error` alert on the Plan & Credits tab as well and routes checkout/portal calls through `apiClient` surfacing server `data.error` messages. Also fixed silent failure when saving a parsed uploaded resume via `PUT /api/user/profile`, cleared the file input after upload so re-uploads work, and synced `AuthContext` via `refetchProfile()` on profile save, manual resume save, and master resume deletion.
 
 ### 2026-11-05 — Credit-badge sync needs automated regression coverage (OPEN)
 

@@ -4,19 +4,17 @@ import { useState, useEffect } from "react";
 import { useApiClient } from "@/hooks/useApiClient";
 import ResumeUpload from "@/components/profile/ResumeUpload";
 import ManualResumeForm from "@/components/profile/ManualResumeForm";
-import PremiumFeatureLock from "@/components/common/PremiumFeatureLock";
 import PermissionGate from "@/components/common/PermissionGate";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import TemplateViewer from "@/components/preview/TemplateViewer";
 import { useProfile } from "@/hooks/useProfile";
 import { ROLES, PLANS, PERMISSIONS } from "@/lib/constants";
-import { checkPermission, getPermissionMetadata } from "@/lib/accessControl";
 import { formatDateInput } from "@/lib/dateUtils";
 
 export default function ProfilePage() {
   const [name, setName] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [parsing, setParsing] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -33,6 +31,7 @@ export default function ProfilePage() {
   const { refetch: refetchProfile } = useProfile();
 
   const [userRole, setUserRole] = useState(ROLES.USER);
+  const [profileUser, setProfileUser] = useState(null);
   const [subscriptionInfo, setSubscriptionInfo] = useState(null);
 
   // Subscription renewal timestamps display in the user's timezone; birth
@@ -47,9 +46,6 @@ export default function ProfilePage() {
     return `${year}-${month}-${day}`;
   };
 
-  const canParseResume = checkPermission({ role: userRole }, PERMISSIONS.PARSE_RESUME);
-  const canEditProfile = checkPermission({ role: userRole }, PERMISSIONS.EDIT_OWN_PROFILE);
-
   useEffect(() => {
     const fetchProfile = async () => {
       setLoading(true);
@@ -58,6 +54,7 @@ export default function ProfilePage() {
 
         if (response.ok) {
           const data = await response.json();
+          setProfileUser(data);
           setName(data.name || "");
           setUserRole(data.role !== undefined ? data.role : 100);
           if (data.dateOfBirth) {
@@ -96,6 +93,7 @@ export default function ProfilePage() {
         setMasterResume(null);
         setConfirmDeleteMaster(false);
         setSuccess("Master resume deleted.");
+        await refetchProfile();
       } else {
         const data = await res.json().catch(() => ({}));
         setDeleteMasterError(data.error || "Failed to delete resume. Please try again.");
@@ -123,7 +121,10 @@ export default function ProfilePage() {
       });
 
       if (response.ok) {
+        const updatedUser = await response.json();
+        setProfileUser(updatedUser);
         setSuccess("Profile updated successfully!");
+        await refetchProfile();
       } else {
         const data = await response.json();
         setError(data.error || "Failed to update profile");
@@ -154,7 +155,6 @@ export default function ProfilePage() {
 
       if (response.ok) {
         const data = await response.json();
-        setSuccess("Resume parsed successfully!");
 
         const profileResponse = await apiClient("/api/user/profile", {
           method: "PUT",
@@ -166,7 +166,9 @@ export default function ProfilePage() {
 
         if (profileResponse.ok) {
           const updatedUser = await profileResponse.json();
+          setProfileUser(updatedUser);
           setMasterResume(updatedUser.mainResume.content);
+          setSuccess("Resume parsed and saved successfully!");
           // Parsing spends a credit; refresh the shared profile so the navbar
           // badge and the Plan & Credits tab show the new balance immediately.
           setSubscriptionInfo((prev) => ({
@@ -177,15 +179,23 @@ export default function ProfilePage() {
             creditsUsed: updatedUser.creditsUsed ?? prev?.creditsUsed ?? 0,
           }));
           await refetchProfile();
+        } else {
+          const errData = await profileResponse.json().catch(() => ({}));
+          setError(
+            errData.error ||
+              "Resume was parsed, but saving it to your profile failed. Please try again."
+          );
+          await refetchProfile();
         }
       } else {
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
         setError(data.error || "Failed to parse resume.");
       }
     } catch (err) {
       setError("An unexpected error occurred during resume parsing.");
     } finally {
       setParsing(false);
+      event.target.value = "";
     }
   };
 
@@ -195,8 +205,9 @@ export default function ProfilePage() {
   const handleUpgrade = async () => {
     if (checkoutLoading) return;
     setCheckoutLoading(true);
+    setError("");
     try {
-      const response = await fetch('/api/checkout/create-session', {
+      const response = await apiClient('/api/checkout/create-session', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -206,11 +217,11 @@ export default function ProfilePage() {
         }),
       });
 
-      const data = await response.json();
-      if (data.url) {
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.url) {
         window.location.href = data.url;
       } else {
-        setError("Failed to initiate checkout");
+        setError(data.error || "Failed to initiate checkout");
       }
     } catch (err) {
       setError("Failed to initiate checkout");
@@ -222,16 +233,17 @@ export default function ProfilePage() {
   const handleManageSubscription = async () => {
     if (portalLoading) return;
     setPortalLoading(true);
+    setError("");
     try {
-      const response = await fetch('/api/checkout/create-portal-session', {
+      const response = await apiClient('/api/checkout/create-portal-session', {
         method: 'POST',
       });
 
-      const data = await response.json();
-      if (data.url) {
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.url) {
         window.location.href = data.url;
       } else {
-        setError("Failed to open billing portal");
+        setError(data.error || "Failed to open billing portal");
       }
     } catch (err) {
       setError("Failed to open billing portal");
@@ -317,7 +329,17 @@ export default function ProfilePage() {
                     </div>
                   )}
 
-                  {canEditProfile ? (
+                  <PermissionGate
+                    user={profileUser}
+                    permission={PERMISSIONS.EDIT_OWN_PROFILE}
+                    loading={!profileUser && loading}
+                    loadingFallback={
+                      <div className="py-6 text-center text-xs text-slate-400">
+                        Loading permissions…
+                      </div>
+                    }
+                    fallback="compact"
+                  >
                     <form onSubmit={handleSubmit} className="space-y-4">
                       <div>
                         <label htmlFor="name" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
@@ -354,14 +376,7 @@ export default function ProfilePage() {
                         {loading ? "Saving Changes..." : "Save Credentials"}
                       </button>
                     </form>
-                  ) : (
-                    <PremiumFeatureLock
-                      featureName={getPermissionMetadata(PERMISSIONS.EDIT_OWN_PROFILE)?.name || "Edit Profile"}
-                      description={getPermissionMetadata(PERMISSIONS.EDIT_OWN_PROFILE)?.description}
-                      planName={getPermissionMetadata(PERMISSIONS.EDIT_OWN_PROFILE)?.requiredPlan}
-                      variant="compact"
-                    />
-                  )}
+                  </PermissionGate>
                 </div>
 
                 {/* Master Resume Manager */}
@@ -413,26 +428,30 @@ export default function ProfilePage() {
                       <ManualResumeForm
                         initialData={masterResume || undefined}
                         onDirtyChange={setManualFormDirty}
-                        onSaved={(saved) => {
+                        onSaved={async (saved) => {
                           setMasterResume(saved.content);
                           setShowManualForm(false);
                           setSuccess("Master resume updated!");
+                          await refetchProfile();
                         }}
                       />
                     </div>
                   )}
 
-                  {canParseResume ? (
+                  <PermissionGate
+                    user={profileUser}
+                    permission={PERMISSIONS.PARSE_RESUME}
+                    loading={!profileUser && loading}
+                    loadingFallback={
+                      <div className="py-4 text-center text-xs text-slate-400">
+                        Loading upload permissions…
+                      </div>
+                    }
+                  >
                     <div className="pt-2">
                       <ResumeUpload parsing={parsing} handleFileUpload={handleFileUpload} />
                     </div>
-                  ) : (
-                    <PremiumFeatureLock
-                      featureName={getPermissionMetadata(PERMISSIONS.PARSE_RESUME)?.name || "AI Resume Parsing"}
-                      description={getPermissionMetadata(PERMISSIONS.PARSE_RESUME)?.description}
-                      planName={getPermissionMetadata(PERMISSIONS.PARSE_RESUME)?.requiredPlan}
-                    />
-                  )}
+                  </PermissionGate>
                 </div>
               </>
             )}
@@ -462,6 +481,18 @@ export default function ProfilePage() {
                     {userRole === ROLES.ADMIN ? 'Admin' : (userRole === ROLES.SUBSCRIBER ? 'Pro Plan' : 'Free Tier')}
                   </span>
                 </div>
+
+                {error && (
+                  <div
+                    role="alert"
+                    className="p-3 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2"
+                  >
+                    <svg className="w-4 h-4 text-rose-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>{error}</span>
+                  </div>
+                )}
 
                 {/* Credit Usage Progress */}
                 <div className="p-4 rounded-xl bg-slate-900/60 border border-white/[0.06] space-y-3">
@@ -567,7 +598,7 @@ export default function ProfilePage() {
                   </div>
                 </div>
               </div>
-              <TemplateViewer resume={masterResume} user={{ role: userRole }} />
+              <TemplateViewer resume={masterResume} user={profileUser} />
             </div>
           )}
         </div>

@@ -12,8 +12,40 @@ import { logger } from './logger';
  */
 let dbRoleCache = null;
 let cacheTimestamp = 0;
+let policyVersion = '0';
 const CACHE_TTL_MS = 60_000; // 1 minute
 const LAST_KNOWN_GOOD_MAX_AGE_MS = 5 * 60_000; // 5 minutes
+
+/**
+ * Deterministic, browser-safe policy version digest computed from a role
+ * snapshot. Because it derives purely from the authoritative DB policy rows,
+ * every serverless instance converges on the exact same version string when
+ * permissions change.
+ */
+function computePolicyVersion(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return '0';
+  const canonical = Object.keys(snapshot)
+    .sort((a, b) => Number(a) - Number(b))
+    .map((key) => {
+      const role = snapshot[key];
+      const perms = Array.isArray(role?.permissions)
+        ? [...new Set(role.permissions.map(String))].sort().join(',')
+        : '';
+      return `${key}:${perms}`;
+    })
+    .join('|');
+
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b1;
+  for (let i = 0; i < canonical.length; i += 1) {
+    const ch = canonical.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
 
 /**
  * Drops the cached role snapshot. Called after any role/permission write so a
@@ -22,6 +54,7 @@ const LAST_KNOWN_GOOD_MAX_AGE_MS = 5 * 60_000; // 5 minutes
 export function invalidateRoleCache() {
   dbRoleCache = null;
   cacheTimestamp = 0;
+  policyVersion = '0';
 }
 
 /**
@@ -43,6 +76,7 @@ async function loadDbRoles() {
     }
     dbRoleCache = snapshot;
     cacheTimestamp = Date.now();
+    policyVersion = computePolicyVersion(snapshot);
     return { ok: true, roles: snapshot };
   } catch (e) {
     logger.error('Role store unavailable — permission checks fail closed', e);
@@ -204,19 +238,95 @@ export function getNonDelegablePermissions() {
 
 
 /**
- * SYNC: Checks if a user object has a specific permission using constants.
- * This is the original synchronous function — safe for client components.
+ * ASYNC DB-aware: Computes the authoritative effective capability list and
+ * policy version for a user from the live DB role store (or protected root
+ * policy). Returned by `/api/user/profile` so the browser consumes
+ * server-derived capabilities instead of rebuilding policy from constants.
  *
- * @param {object} user - The user object (must contain role).
- * @param {string} permission - The permission to check.
- * @returns {boolean} - True if allowed, false otherwise.
+ * Fails CLOSED for ordinary roles when the policy store cannot be read:
+ * returns `{ capabilities: [], authorizationVersion: '0', source }` and
+ * NEVER falls back to broader compile-time constants.
+ *
+ * @param {object} user - Authenticated user document/object with `role`.
+ * @returns {Promise<{capabilities: string[], authorizationVersion: string, source: string}>}
+ */
+export async function getEffectivePermissionsDB(user) {
+  if (!user || !Number.isInteger(user.role) || user.role < 0) {
+    return { capabilities: [], authorizationVersion: '0', source: 'invalid-user' };
+  }
+
+  const { permissions, source } = await resolveRolePolicy(user.role);
+
+  if (!permissions) {
+    return { capabilities: [], authorizationVersion: '0', source };
+  }
+
+  if (source === 'system-root') {
+    return {
+      capabilities: Object.keys(PERMISSION_METADATA).sort(),
+      authorizationVersion: policyVersion !== '0' ? `root:${policyVersion}` : 'root',
+      source,
+    };
+  }
+
+  const effective = Array.isArray(permissions)
+    ? [...new Set(permissions.filter(isKnownPermission))].sort()
+    : [];
+
+  const version =
+    source === 'constants-unseeded'
+      ? `bootstrap:${computePolicyVersion({ [user.role]: { permissions: effective } })}`
+      : policyVersion;
+
+  return {
+    capabilities: effective,
+    authorizationVersion: version,
+    source,
+  };
+}
+
+/**
+ * SYNC (Client-safe): Checks whether a user's server-derived effective
+ * capabilities include `permission`.
+ *
+ * Strictly consumes `user.capabilities` returned by the server (`/api/user/profile`)
+ * and NEVER rebuilds live authorization policy from compile-time `ROLE_PERMISSIONS`.
+ * Unknown permissions, missing/loading capabilities, or malformed user objects
+ * fail closed (`false`).
+ *
+ * @param {object} user - User object carrying server-derived `capabilities: string[]`.
+ * @param {string} permission - Named permission from PERMISSIONS.
+ * @returns {boolean} - True only if `permission` is known and present in `user.capabilities`.
  */
 export function checkPermission(user, permission) {
-  if (!user || typeof user.role === 'undefined') {
-    logger.debug('Permission check failed: User invalid or missing role', { userExists: !!user });
+  if (!isKnownPermission(permission)) {
     return false;
   }
-  return hasPermission(user.role, permission);
+  if (!user || !Array.isArray(user.capabilities)) {
+    logger.debug('Permission check failed: missing server-derived capabilities', {
+      userExists: !!user,
+    });
+    return false;
+  }
+  return user.capabilities.includes(permission);
+}
+
+/**
+ * SYNC (Client-safe): True only when EVERY permission in `permissions` is held.
+ * Empty or non-array inputs fail closed (`false`).
+ */
+export function checkAllPermissions(user, permissions) {
+  if (!Array.isArray(permissions) || permissions.length === 0) return false;
+  return permissions.every((permission) => checkPermission(user, permission));
+}
+
+/**
+ * SYNC (Client-safe): True when AT LEAST ONE permission in `permissions` is held.
+ * Empty or non-array inputs fail closed (`false`).
+ */
+export function checkAnyPermission(user, permissions) {
+  if (!Array.isArray(permissions) || permissions.length === 0) return false;
+  return permissions.some((permission) => checkPermission(user, permission));
 }
 
 /**

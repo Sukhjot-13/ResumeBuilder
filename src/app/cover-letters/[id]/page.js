@@ -42,7 +42,7 @@ export default function CoverLetterDetailPage({ params }) {
 
   // Fetch existing cover letter
   useEffect(() => {
-    if (isNew) return;
+    if (isNew || profileLoading) return;
     if (!canViewCoverLetters) {
       setLetterLoading(false);
       return;
@@ -63,7 +63,7 @@ export default function CoverLetterDetailPage({ params }) {
       }
     };
     fetchLetter();
-  }, [id, isNew, apiClient, canViewCoverLetters]);
+  }, [id, isNew, apiClient, canViewCoverLetters, profileLoading]);
 
   const handleGenerate = async () => {
     if (!profile?.mainResume?.content) {

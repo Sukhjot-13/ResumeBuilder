@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useAuth } from '@/context/AuthContext';
 
 export default function AdminPermissionsPage() {
   const [roles, setRoles] = useState([]);
@@ -11,6 +12,7 @@ export default function AdminPermissionsPage() {
   const [saving, setSaving] = useState({});
   const [message, setMessage] = useState(null);
   const router = useRouter();
+  const { refetch: refetchAuth } = useAuth();
 
   useEffect(() => {
     Promise.all([
@@ -52,6 +54,7 @@ export default function AdminPermissionsPage() {
       if (res.ok) {
         setRoles(roles.map(r => r.value === roleValue ? { ...r, permissions: newPermissions } : r));
         setMessage({ type: 'success', text: `${role.name} permission updated` });
+        await refetchAuth();
       } else {
         const data = await res.json();
         setMessage({ type: 'error', text: data.error || 'Failed to update' });

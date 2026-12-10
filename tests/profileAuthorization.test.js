@@ -24,6 +24,7 @@ vi.mock('@/lib/manager/server', () => ({
 
 import { GET, PUT } from '@/app/api/user/profile/route';
 import { invalidateRoleCache } from '@/lib/accessControl';
+import { PERMISSIONS } from '@/lib/constants';
 
 const ROOT_ID = 'a'.repeat(24);
 const USER_ID = 'b'.repeat(24);
@@ -59,8 +60,14 @@ describe('profile routes with real permission resolution', () => {
   it('reads root profile from a partially seeded store without its Admin row', async () => {
     const response = await GET(request(ROOT_ID));
     expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
     const body = await response.json();
     expect(body).toMatchObject({ id: ROOT_ID, role: 0, name: 'Profile Test', creditsRemaining: null });
+    expect(Array.isArray(body.capabilities)).toBe(true);
+    expect(body.capabilities).toEqual(expect.arrayContaining(Object.values(PERMISSIONS)));
+    expect(body.capabilities).not.toContain('ALL');
+    expect(typeof body.authorizationVersion).toBe('string');
+    expect(body.authorizationVersion.length).toBeGreaterThan(0);
     expect(body).not.toHaveProperty('otp');
     expect(body).not.toHaveProperty('customerId');
     expect(mocks.warn).not.toHaveBeenCalled();
@@ -70,7 +77,11 @@ describe('profile routes with real permission resolution', () => {
   it('updates root profile without an Admin policy row', async () => {
     const response = await PUT(request(ROOT_ID, 'PUT', { name: 'Updated Profile', dateOfBirth: '1991-02-03' }));
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ id: ROOT_ID, name: 'Updated Profile', dateOfBirth: '1991-02-03' });
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const body = await response.json();
+    expect(body).toMatchObject({ id: ROOT_ID, name: 'Updated Profile', dateOfBirth: '1991-02-03' });
+    expect(body.capabilities).toEqual(expect.arrayContaining(Object.values(PERMISSIONS)));
+    expect(typeof body.authorizationVersion).toBe('string');
     expect(state.users.get(ROOT_ID).save).toHaveBeenCalledTimes(1);
     expect(mocks.complete).toHaveBeenCalledTimes(1);
   });
@@ -98,8 +109,24 @@ describe('profile routes with real permission resolution', () => {
   });
 
   it('preserves ordinary profile grants and immediate revocation', async () => {
+    state.roles[0].permissions = ['view_own_profile', 'generate_resume'];
+    const first = await GET(request(USER_ID));
+    expect(first.status).toBe(200);
+    expect(first.headers.get('cache-control')).toBe('no-store');
+    const firstBody = await first.json();
+    expect(firstBody.capabilities).toEqual(['generate_resume', 'view_own_profile']);
+    expect(typeof firstBody.authorizationVersion).toBe('string');
+
+    // Grant change updates capabilities and authorizationVersion immediately.
     state.roles[0].permissions = ['view_own_profile'];
-    expect((await GET(request(USER_ID))).status).toBe(200);
+    invalidateRoleCache();
+    const second = await GET(request(USER_ID));
+    expect(second.status).toBe(200);
+    const secondBody = await second.json();
+    expect(secondBody.capabilities).toEqual(['view_own_profile']);
+    expect(secondBody.authorizationVersion).not.toBe(firstBody.authorizationVersion);
+
+    // Revoking view_own_profile denies access immediately.
     state.roles[0].permissions = [];
     invalidateRoleCache();
     expect((await GET(request(USER_ID))).status).toBe(403);

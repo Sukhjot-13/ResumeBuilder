@@ -47,7 +47,7 @@ export default function AIEditPage() {
   }, [authLoading, isAuthenticated, authUser, router, selectedResumeId]);
 
   useEffect(() => {
-    if (!userProfile) return;
+    if (!userProfile || !checkPermission(userProfile, PERMISSIONS.EDIT_RESUME_WITH_AI)) return;
     if (editType === 'resume') fetchResumes();
     if (editType === 'cover-letter') fetchCoverLetters();
   }, [userProfile, editType]);

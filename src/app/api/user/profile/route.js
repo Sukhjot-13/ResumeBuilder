@@ -3,6 +3,7 @@ import User from '@/models/User';
 import Resume from '@/models/resume';
 import ResumeMetadata from '@/models/resumeMetadata';
 import { requirePermission, isPermissionError } from '@/lib/apiPermissionGuard';
+import { getEffectivePermissionsDB } from '@/lib/accessControl';
 import { resolveUserId } from '@/lib/apiKeyAuth';
 import { PERMISSIONS } from '@/lib/constants';
 import { RESUME_FIELD_SCHEMA } from '@/lib/resumeFields';
@@ -25,14 +26,26 @@ const PROFILE_FIELDS = (user) => ({
   subscriptionExpiresAt: user.subscriptionExpiresAt || null,
 });
 
+const NO_STORE_HEADER = 'no-store';
+
+function withNoStore(response) {
+  response.headers.set('Cache-Control', NO_STORE_HEADER);
+  return response;
+}
+
 async function buildProfilePayload(user) {
-  // Server-computed remaining credits — single source of truth for billing UI
-  const limit = await SubscriptionService.getLimit(user);
+  // Server-computed remaining credits + authoritative effective capabilities
+  const [limit, authState] = await Promise.all([
+    SubscriptionService.getLimit(user),
+    getEffectivePermissionsDB(user),
+  ]);
   return {
     ...PROFILE_FIELDS(user),
     creditsRemaining: Number.isFinite(limit)
       ? Math.max(0, limit - (user.creditsUsed || 0))
       : null,
+    capabilities: authState.capabilities,
+    authorizationVersion: authState.authorizationVersion,
   };
 }
 
@@ -59,7 +72,7 @@ export const GET = withErrorHandler(async (req) => {
     return fail('User not found', 404);
   }
 
-  return ok(await buildProfilePayload(fullUser));
+  return withNoStore(ok(await buildProfilePayload(fullUser)));
 });
 
 // Structural validation for resume content: every present section must match
@@ -154,11 +167,6 @@ export const PUT = withErrorHandler(async (req) => {
   });
 
   logger.info('Profile updated', { userId });
-  return ok({
-    id: updatedUser._id,
-    email: updatedUser.email,
-    name: updatedUser.name,
-    dateOfBirth: updatedUser.dateOfBirth,
-    mainResume: updatedUser.mainResume,
-  });
+  const payload = await buildProfilePayload(updatedUser);
+  return withNoStore(ok(payload));
 });

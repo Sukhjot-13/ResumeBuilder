@@ -41,7 +41,11 @@ vi.mock('@/models/Role', () => ({
 const {
   hasPermission,
   hasPermissionDB,
+  checkPermission,
+  checkAllPermissions,
+  checkAnyPermission,
   checkPermissionDB,
+  getEffectivePermissionsDB,
   invalidateRoleCache,
   isRootAdmin,
   getNonDelegablePermissions,
@@ -399,6 +403,86 @@ describe('canonical root-admin rule', () => {
     expect(isRootAdmin(DEVELOPER)).toBe(false);
     expect(isRootAdmin(null)).toBe(false);
     expect(isRootAdmin({ role: '0' })).toBe(false);
+  });
+});
+
+describe('server-derived capabilities and client permission evaluation', () => {
+  it('returns live DB capabilities and a policy version that changes on policy edits', async () => {
+    const before = await getEffectivePermissionsDB(DEVELOPER);
+    expect(before.source).toBe('db');
+    expect(before.capabilities).toEqual([
+      'access_admin_panel',
+      'generate_resume',
+      'manage_roles',
+      'view_all_subscriptions',
+      'view_analytics',
+      'view_users',
+    ]);
+    expect(before.authorizationVersion).toBeTruthy();
+
+    roleState.docs = [
+      { value: 0, isAdmin: true, permissions: ['ALL'] },
+      { value: 70, isAdmin: false, permissions: ['view_users'] },
+    ];
+    invalidateRoleCache();
+
+    const after = await getEffectivePermissionsDB(DEVELOPER);
+    expect(after.capabilities).toEqual(['view_users']);
+    expect(after.authorizationVersion).not.toBe(before.authorizationVersion);
+  });
+
+  it('fails closed for ordinary roles on DB outage (never restores compile-time constants)', async () => {
+    dbConnectMock.mockRejectedValue(new Error('mongo unreachable'));
+    const devResult = await getEffectivePermissionsDB(DEVELOPER);
+    expect(devResult.capabilities).toEqual([]);
+    expect(devResult.authorizationVersion).toBe('0');
+
+    // Root admin remains authoritative even during a policy store outage.
+    const rootResult = await getEffectivePermissionsDB(ROOT);
+    expect(rootResult.capabilities).toEqual(expect.arrayContaining(Object.values(PERMISSIONS)));
+    expect(rootResult.capabilities).not.toContain('ALL');
+  });
+
+  it('strips unknown permissions and ALL wildcards from non-root DB rows', async () => {
+    roleState.docs = [
+      { value: 70, isAdmin: true, permissions: ['ALL', 'view_users', 'made_up', 'constructor'] },
+    ];
+    const result = await getEffectivePermissionsDB(DEVELOPER);
+    expect(result.capabilities).toEqual(['view_users']);
+  });
+
+  it('checkPermission consumes user.capabilities strictly and never falls back to role constants', () => {
+    // Bare role objects without server-derived capabilities must fail closed — even for role 0.
+    expect(checkPermission({ role: ROLES.ADMIN }, PERMISSIONS.VIEW_USERS)).toBe(false);
+    expect(checkPermission({ role: ROLES.USER }, PERMISSIONS.GENERATE_RESUME)).toBe(false);
+    expect(checkPermission(null, PERMISSIONS.GENERATE_RESUME)).toBe(false);
+
+    // Explicit capabilities array is authoritative on the client.
+    const user = {
+      role: ROLES.USER,
+      capabilities: [PERMISSIONS.VIEW_OWN_PROFILE, PERMISSIONS.GENERATE_RESUME, 'ALL', 'unknown_perm'],
+    };
+    expect(checkPermission(user, PERMISSIONS.VIEW_OWN_PROFILE)).toBe(true);
+    expect(checkPermission(user, PERMISSIONS.PARSE_RESUME)).toBe(false);
+    expect(checkPermission(user, 'ALL')).toBe(false);
+    expect(checkPermission(user, 'unknown_perm')).toBe(false);
+    expect(checkPermission(user, '__proto__')).toBe(false);
+  });
+
+  it('checkAllPermissions and checkAnyPermission enforce compound clauses and fail closed on empty input', () => {
+    const user = {
+      role: ROLES.USER,
+      capabilities: [PERMISSIONS.VIEW_OWN_PROFILE, PERMISSIONS.GENERATE_RESUME],
+    };
+    expect(checkAllPermissions(user, [PERMISSIONS.VIEW_OWN_PROFILE, PERMISSIONS.GENERATE_RESUME])).toBe(true);
+    expect(checkAllPermissions(user, [PERMISSIONS.VIEW_OWN_PROFILE, PERMISSIONS.PARSE_RESUME])).toBe(false);
+    expect(checkAllPermissions(user, [])).toBe(false);
+    expect(checkAllPermissions(user, null)).toBe(false);
+
+    expect(checkAnyPermission(user, [PERMISSIONS.PARSE_RESUME, PERMISSIONS.GENERATE_RESUME])).toBe(true);
+    expect(checkAnyPermission(user, [PERMISSIONS.PARSE_RESUME, PERMISSIONS.VIEW_USERS])).toBe(false);
+    expect(checkAnyPermission(user, [])).toBe(false);
+    expect(checkAnyPermission({ role: ROLES.ADMIN }, [PERMISSIONS.VIEW_USERS])).toBe(false);
   });
 });
 
