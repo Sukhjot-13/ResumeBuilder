@@ -70,7 +70,7 @@ export default function ProfilePage() {
             setMasterResume(data.mainResume.content);
           }
         } else {
-          const data = await response.json();
+          const data = await response.json().catch(() => ({}));
           setError(data.error || "Failed to fetch profile");
         }
       } catch (err) {
@@ -126,7 +126,7 @@ export default function ProfilePage() {
         setSuccess("Profile updated successfully!");
         await refetchProfile();
       } else {
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
         setError(data.error || "Failed to update profile");
       }
     } catch (err) {

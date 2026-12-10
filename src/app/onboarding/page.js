@@ -38,7 +38,7 @@ export default function OnboardingPage() {
         setError('Your session has expired. Please log in again.');
         router.push('/login');
       } else {
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
         setError(data.error || 'Failed to update profile');
       }
     } catch (err) {

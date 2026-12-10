@@ -137,7 +137,7 @@ Single source of truth for all pending work. Organized by priority: 🔴 Critica
 - `ResumeList (default export)` — Component that renders a loading spinner, empty state, master resume card, and a grid of generated resumes. Supports inline editing of resume metadata (name, job title, company) via PATCH API, delete via callback, and view via callback. Uses PermissionGate to conditionally show edit/delete buttons. Updated 2026-11-05: delete now opens the shared `ConfirmDialog` (with pending/error state) instead of `window.confirm()`, and success/error feedback uses `useToast`.
 - `startEditing` — Internal function that sets the editing state to a specific resume and populates the edit form with its current metadata.
 - `cancelEditing` — Internal function that resets the editing state and clears the edit form.
-- `saveEditing` — Internal async function that sends a PATCH request to update resume metadata, then triggers onUpdateResume callback on success.
+- `saveEditing` — Internal async function that sends a PATCH request to update resume metadata, shows success/error toast notifications (updated 2026-12-10 — no longer fails silently), and triggers `onUpdateResume` on success.
 - `requestDelete` / `cancelDelete` / `confirmDelete` — Open the themed confirmation, close it, and run the delete callback with pending state and toast feedback; failures keep the dialog open with an inline error.
 
 
@@ -362,9 +362,14 @@ Local testing only (2026-09-29, uncommitted): the existing `TEST_LOGIN_BYPASS=lo
 
 - `OnboardingPage` — Default export. Client component with a profile completion form (name and date of birth) that updates the user profile via PUT /api/user/profile and redirects to dashboard. Updated 2026-11-05: refreshes the shared AuthContext (`useProfile().refetch`) after a successful save, so the navbar immediately shows the new name/identity instead of the pre-onboarding placeholder.
 
-### `src/app/page.js` — Landing/home page with a hero section, free-trial strip, feature cards, a Pro power-ups teaser section (added 2026-09-22: lock-badged Pro features linking to /pricing + compact Free-vs-Pro comparison driven by PLANS constants), a how-it-works section, and a call-to-action section to drive user signup.
+### `src/app/error.js` — Branded Next.js App Router client error boundary (added 2026-12-10).
 
-- `Home` — Default export. Client component rendering the marketing landing page with hero (auth-aware CTA: Open Studio vs Build Free), trial strip, three feature cards (ATS Optimization, AI Content Generation, Real-time Editing), Pro teaser grid, how-it-works steps, and CTA section.
+- `reportBoundaryError` — Logs React render crashes and reports them to `window.__managerClientLogger` without interrupting recovery UI.
+- `GlobalError` — Default export rendering a safe error card with optional digest reference, Try Again (`reset()`), and Back to Dashboard link.
+
+### `src/app/page.js` — Landing/home page with hero, free-tier strip, honest product highlights (6 templates, 3 free/day, fact-checked AI), three core capability cards, Pro power-ups section with Free-vs-Pro comparison driven by `PLANS`, 3-step workflow with honest studio preview, and signup CTA (updated 2026-12-10: removed fabricated metrics/match-score claims and aligned all copy with real app behavior).
+
+- `Home` — Default export. Client component rendering the landing page with auth-aware CTAs (`Open Studio` vs `Build Your Resume Free`).
 
 ### `src/app/templates/page.js` — Public templates gallery page (added 2026-08-21 to fix dead nav links).
 
@@ -380,7 +385,7 @@ Local testing only (2026-09-29, uncommitted): the existing `TEST_LOGIN_BYPASS=lo
 - `metadata` — SEO title/description.
 - `TermsPage` — Server component rendering numbered terms sections (accounts, acceptable use, subscriptions/billing via Stripe, refunds, AI content ownership, liability).
 
-### `src/app/pricing/page.js` — Pricing page displaying Free and Pro subscription plans with truthful feature comparisons (Free: 3 daily credits incl. AI generation + saved library; Pro: 200 monthly credits, custom instructions, AI editor + versions, cover letters, upload parsing) and upgrade buttons that trigger Stripe checkout.
+### `src/app/pricing/page.js` — Pricing page displaying Free and Pro subscription plans with truthful feature comparisons (Free: 3 daily credits incl. AI generation + saved library; Pro: 200 monthly credits, custom instructions, AI editor + versions, cover letters, upload parsing) and upgrade buttons that trigger Stripe checkout (updated 2026-12-10: wired logged-out Free button to `/login`, fixed inaccurate "unlimited" subtitle to match `PLANS.PRO.credits`, and guarded non-JSON error responses).
 
 - `PricingPage` — Client component rendering Free/Pro tiers; Free-tier label adapts to the viewer's role (Start Free / Your Plan / Included) via useAuth.
 - `handleUpgrade(planKey)` — POSTs the plan KEY (`'PRO'`) to /api/checkout/create-session and redirects to Stripe. Errors surface via toast.
@@ -1094,7 +1099,7 @@ Local-only testing: `TEST_LOGIN_BYPASS` is read in `src/app/api/auth/verify-otp/
 |---|---|---|
 | `src/lib/manager/logger.js` | The vendored `@manager/logger` SDK: single file, zero dependencies, generated from Manager's `packages/logger/dist/logger.js`. Native and serialized metadata errors retain redacted, bounded top-level stacks and distinct fingerprints. Refresh with `curl -H "x-manager-key: …" "…/api/sdk/logger?format=js"` once the updated SDK is deployed. | `initLogger`, `traceIdFromHeaders`, `shutdownLoggers`, `fingerprint`, `LOG_SDK_VERSION`, `LOG_SDK_PATH`, `TRACE_HEADER` |
 
-| `src/lib/manager/index.js` | Isomorphic integration facade. Separate server and static `NEXT_PUBLIC_*` browser config; shared lazy server logger, 250ms batching, urgent error flush, safe `flushManagerLogs` for request completion. `managerLog` adopts the current global request storage's trace through a child logger without importing server-only modules into browser code. Never throws. | `managerConfig`, `managerClientConfig`, `startManagerLogger`, `getManagerLogger`, `flushManagerLogs`, `managerLog`, `getManagerDroppedCount`, `logServerEvent`, `logServerError`, `managerTrackerScript` |
+| `src/lib/manager/index.js` | Isomorphic integration facade. Separate server and static `NEXT_PUBLIC_*` browser config; shared lazy server logger, 250ms batching, urgent error flush, safe `flushManagerLogs` for request completion. `managerLog` adopts the current global request storage's trace through a child logger without importing server-only modules into browser code. `managerTrackerScript` strips trailing slashes from the endpoint. Never throws. | `managerConfig`, `managerClientConfig`, `startManagerLogger`, `getManagerLogger`, `flushManagerLogs`, `managerLog`, `getManagerDroppedCount`, `logServerEvent`, `logServerError`, `managerTrackerScript` |
 | `src/lib/manager/server.js` | Server-only request helpers: `withManagerRequest` adopts bounded incoming `x-trace-id` or generates a unique request trace in shared AsyncLocalStorage; `getManagerRequestTrace` exposes only the current request's trace; `scheduleManagerFlush` registers delivery with `after`, keeping it alive after responses. Concurrent requests never change the root logger's trace. | `withManagerRequest`, `getManagerRequestTrace`, `scheduleManagerFlush` |
 | `src/lib/manager/ManagerProvider.jsx` | Client component mounted in the root layout: shares one browser logger across repeated mounts; injects the analytics script independently of browser logging enablement | `ManagerProvider` (default) |
 | `src/lib/apiResponse.js` (modified) | `withErrorHandler` runs the handler in its request trace context, reports unhandled errors through the app logger and always schedules Manager queue delivery after the response, including early returns and errors | existing exports unchanged |

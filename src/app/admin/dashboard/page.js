@@ -55,7 +55,8 @@ export default function AdminDashboard() {
         toast.success('Role updated.');
         fetchUsers();
       } else {
-        toast.error('Failed to update role');
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || 'Failed to update role');
       }
     } catch (err) {
       console.error(err);

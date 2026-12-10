@@ -47,7 +47,11 @@ export default function AIEditPage() {
   }, [authLoading, isAuthenticated, authUser, router, selectedResumeId]);
 
   useEffect(() => {
-    if (!userProfile || !checkPermission(userProfile, PERMISSIONS.EDIT_RESUME_WITH_AI)) return;
+    if (!userProfile) return;
+    if (!checkPermission(userProfile, PERMISSIONS.EDIT_RESUME_WITH_AI)) {
+      setInitialDataLoaded(true);
+      return;
+    }
     if (editType === 'resume') fetchResumes();
     if (editType === 'cover-letter') fetchCoverLetters();
   }, [userProfile, editType]);
@@ -58,9 +62,13 @@ export default function AIEditPage() {
       if (res.ok) {
         const data = await res.json();
         setResumes(Array.isArray(data) ? data : []);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || 'Failed to load your resumes. Please try again.');
       }
     } catch (err) {
       console.error('Error fetching resumes:', err);
+      setError('Failed to load your resumes. Please check your connection and try again.');
     } finally {
       setInitialDataLoaded(true);
     }
@@ -79,9 +87,13 @@ export default function AIEditPage() {
           }
           return data[0]?._id || '';
         });
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || 'Failed to load your cover letters. Please try again.');
       }
     } catch (err) {
       console.error('Error fetching cover letters:', err);
+      setError('Failed to load your cover letters. Please check your connection and try again.');
     } finally {
       setInitialDataLoaded(true);
     }
@@ -164,10 +176,10 @@ export default function AIEditPage() {
         body: JSON.stringify(body),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to edit');
+        throw new Error(data.error || 'Failed to edit. Please try again.');
       }
 
       const label = editType === 'resume' ? 'Resume' : 'Cover letter';

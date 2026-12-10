@@ -30,8 +30,8 @@ export default function PricingPage() {
         body: JSON.stringify({ planName }),
       });
 
-      const data = await res.json();
-      if (data.url) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.url) {
         window.location.href = data.url;
       } else {
         toast.error(data.error || 'Something went wrong');
@@ -54,7 +54,7 @@ export default function PricingPage() {
           Invest in Your Next <span className="bg-gradient-to-r from-indigo-400 via-cyan-300 to-indigo-300 bg-clip-text text-transparent">Career Leap</span>
         </h1>
         <p className="text-sm sm:text-base text-slate-400 max-w-xl mx-auto leading-relaxed">
-          Unlock unlimited AI resume tailoring, natural language editing, and ATS-compliant PDF exports.
+          Start with {PLANS.FREE.credits} daily free credits, or upgrade to Pro for {PLANS.PRO.credits} monthly credits, natural language AI editing, cover letters, and PDF upload parsing.
         </p>
       </div>
 
@@ -109,13 +109,17 @@ export default function PricingPage() {
           </div>
 
           <button
+            type="button"
+            onClick={() => {
+              if (!isAuthenticated) router.push('/login');
+            }}
             disabled={isSubscriber || isAuthenticated}
             className={`w-full py-3 px-4 rounded-xl text-xs font-semibold transition-all ${
               isSubscriber
                 ? 'bg-slate-800/40 text-slate-500 border border-white/[0.06] cursor-not-allowed'
                 : isAuthenticated
                 ? 'bg-slate-800/60 text-slate-300 border border-white/[0.08] cursor-default'
-                : 'btn-secondary'
+                : 'btn-secondary cursor-pointer'
             }`}
           >
             {isSubscriber ? 'Included in your Plan' : isAuthenticated ? 'Current Plan' : 'Get Started Free'}

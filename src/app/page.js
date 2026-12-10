@@ -21,20 +21,20 @@ export default function Home() {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
             </span>
-            <span className="text-slate-200">Next-Gen Resume Studio</span>
+            <span className="text-slate-200">ATS-Friendly Resume Studio</span>
             <span className="text-slate-500">•</span>
-            <span className="text-cyan-400 font-normal">ATS-Optimized</span>
+            <span className="text-cyan-400 font-normal">Evidence-Backed AI</span>
           </div>
 
           <h1 className="text-5xl sm:text-6xl md:text-7xl font-extrabold mb-6 tracking-tight text-white max-w-4xl mx-auto leading-[1.1]">
-            Build Resumes That Pass <br />
+            Tailor Your Resume to <br />
             <span className="bg-gradient-to-r from-indigo-400 via-cyan-300 to-indigo-300 bg-clip-text text-transparent">
-              Every ATS Filter
+              Every Job Description
             </span>
           </h1>
 
           <p className="text-base sm:text-lg md:text-xl text-slate-400 mb-10 max-w-2xl mx-auto leading-relaxed font-normal">
-            Tailor your experience to any job description in seconds. Engineered with battle-tested ATS parsing templates, precision keyword alignment, and live AI editing.
+            Keep one structured master resume and generate role-specific, ATS-friendly resumes and cover letters grounded strictly in your real experience — then export clean PDFs across six templates.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center items-center max-w-md mx-auto">
@@ -55,31 +55,35 @@ export default function Home() {
             </Link>
           </div>
 
-          {/* Free trial strip */}
+          {/* Free tier strip */}
           <div className="mt-8 inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-4 py-2 rounded-full bg-emerald-500/[0.07] border border-emerald-500/20 text-xs text-slate-300">
             <span className="flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-              <span><span className="font-semibold text-white">{PLANS.FREE.credits} free AI-tailored resumes</span> daily</span>
+              <span>
+                <span className="font-semibold text-white">{PLANS.FREE.credits} free AI credits</span> daily
+              </span>
             </span>
             <span className="text-slate-600">•</span>
-            <span>Saved library included</span>
+            <span>All 6 PDF templates included</span>
             <span className="text-slate-600">•</span>
-            <span>No credit card required</span>
+            <span>Passwordless email login</span>
           </div>
 
-          {/* Quick Metrics */}
+          {/* Honest Product Highlights */}
           <div className="mt-16 pt-10 border-t border-white/[0.06] grid grid-cols-2 sm:grid-cols-3 gap-6 max-w-2xl mx-auto text-center">
             <div>
-              <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight">99.4%</div>
-              <div className="text-xs text-slate-400 mt-1 font-medium">ATS Parse Rate</div>
+              <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight">6 Templates</div>
+              <div className="text-xs text-slate-400 mt-1 font-medium">Clean ATS-Friendly PDFs</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight">&lt; 15s</div>
-              <div className="text-xs text-slate-400 mt-1 font-medium">Tailoring Speed</div>
+              <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                {PLANS.FREE.credits} Free / Day
+              </div>
+              <div className="text-xs text-slate-400 mt-1 font-medium">Daily Tailoring Credits</div>
             </div>
             <div className="col-span-2 sm:col-span-1">
-              <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight">6 Pro</div>
-              <div className="text-xs text-slate-400 mt-1 font-medium">Certified Templates</div>
+              <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight">100% Real</div>
+              <div className="text-xs text-slate-400 mt-1 font-medium">Never Fabricates Skills</div>
             </div>
           </div>
         </div>
@@ -90,22 +94,23 @@ export default function Home() {
         <div className="container mx-auto px-6">
           <div className="text-center mb-16">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-xs font-semibold text-indigo-300 mb-3">
-              Capabilities
+              Core Capabilities
             </div>
             <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight mb-3">
-              Engineered for Highest Interview Callback Rates
+              Built for Clean Parsing and Truthful Tailoring
             </h2>
             <p className="text-slate-400 max-w-xl mx-auto text-sm sm:text-base">
-              Say goodbye to generic AI slop. Generate structured, keyword-dense resumes that both HR software and engineering managers respect.
+              Keep your real work history in one place and generate focused, readable resumes tailored to each role without invented claims.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[
               {
-                title: "ATS-Safe Typography & Structure",
-                description: "Clean single & two-column layouts formatted to guarantee flawless extraction by Workday, Greenhouse, Lever, and Taleo.",
-                badge: "Compliance",
+                title: "ATS-Friendly PDF Templates",
+                description:
+                  "Switch instantly across six structured templates — Professional, Modern, Classic, Classic 2, Creative, and Simple — with live preview and direct PDF export.",
+                badge: "6 Layouts",
                 icon: (
                   <svg className="w-5 h-5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -113,8 +118,9 @@ export default function Home() {
                 ),
               },
               {
-                title: "Role-Specific Tailoring",
-                description: "Paste any job description and let AI pinpoint required skills, quantifiable accomplishments, and essential keywords.",
+                title: "Evidence-Backed Job Tailoring",
+                description:
+                  "Paste any job description to emphasize your most relevant roles, projects, and skills using only verified facts from your master resume — never fabricated credentials.",
                 badge: "AI Powered",
                 icon: (
                   <svg className="w-5 h-5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -123,12 +129,13 @@ export default function Home() {
                 ),
               },
               {
-                title: "Conversational AI Editing",
-                description: "Refine any section by simply prompting: 'Make bullets more metrics-driven' or 'Add TypeScript highlights'.",
-                badge: "Interactive",
+                title: "Master Profile & Saved Library",
+                description:
+                  "Build your master resume once with our structured editor (or AI upload import on Pro) and keep a versioned history of tailored resumes for every application.",
+                badge: "Organized",
                 icon: (
                   <svg className="w-5 h-5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                   </svg>
                 ),
               },
@@ -170,10 +177,10 @@ export default function Home() {
               Pro Power-Ups
             </div>
             <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight mb-3">
-              Start Free, Unlock More When You&apos;re Ready
+              Start Free, Upgrade When You Need the Full Toolkit
             </h2>
             <p className="text-slate-400 max-w-xl mx-auto text-sm sm:text-base">
-              Your {PLANS.FREE.credits} daily free credits cover tailored generation. Pro unlocks the full toolkit.
+              Your {PLANS.FREE.credits} daily free credits include tailored resume generation, saved history, and PDF export. Pro adds {PLANS.PRO.credits} monthly credits and advanced AI workflows.
             </p>
           </div>
 
@@ -181,19 +188,19 @@ export default function Home() {
             {[
               {
                 title: "Custom AI Instructions",
-                description: "Steer every generation with your own priorities, keywords, and tone.",
+                description: "Guide tailoring with your own focus areas, priorities, and concise wording notes.",
               },
               {
                 title: "AI Editor + Versions",
-                description: "Refine by chat and keep a version tailored to each application.",
+                description: "Refine any resume or cover letter with natural-language instructions and save new versions.",
               },
               {
                 title: "Cover Letter Generator",
-                description: "Targeted letters matched to the same job description.",
+                description: "Generate, edit, and export targeted 250–350 word cover letters matched to each job post.",
               },
               {
-                title: "Resume Upload Parsing",
-                description: "Import your existing resume — AI extracts every detail instantly.",
+                title: "PDF / DOCX Resume Import",
+                description: "Upload your existing PDF or Word resume and parse it straight into your structured master profile.",
               },
             ].map((feature, index) => (
               <Link
@@ -224,9 +231,11 @@ export default function Home() {
           {/* Compact Free vs Pro comparison */}
           <div className="mt-10 max-w-3xl mx-auto glass-card rounded-2xl border border-white/[0.08] p-6 sm:p-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-6">
             <div className="flex-1 text-center sm:text-left">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Free</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                {PLANS.FREE.name}
+              </p>
               <p className="text-sm text-slate-300">
-                <span className="font-bold text-white">{PLANS.FREE.credits} credits/day</span> — generation + library
+                <span className="font-bold text-white">{PLANS.FREE.credits} credits/{PLANS.FREE.interval}</span> — tailoring, saved library &amp; PDF export
               </p>
             </div>
             <div className="hidden sm:block w-px self-stretch bg-white/[0.08]" />
@@ -235,7 +244,7 @@ export default function Home() {
                 {PLANS.PRO.name} — ${PLANS.PRO.price}/{PLANS.PRO.interval}
               </p>
               <p className="text-sm text-slate-300">
-                <span className="font-bold text-white">{PLANS.PRO.credits} credits/month</span> — everything unlocked
+                <span className="font-bold text-white">{PLANS.PRO.credits} credits/{PLANS.PRO.interval}</span> — AI editor, cover letters &amp; upload parsing
               </p>
             </div>
             <Link
@@ -254,28 +263,28 @@ export default function Home() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-xs font-semibold text-cyan-300 mb-3">
-                Simple 3-Step Process
+                Simple 3-Step Workflow
               </div>
               <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight mb-8">
-                From Job Listing to Interview-Ready in Minutes
+                From Job Description to Tailored PDF in Minutes
               </h2>
 
               <div className="space-y-6">
                 {[
                   {
                     step: "01",
-                    title: "Store Your Master Resume",
-                    desc: "Add your full career history once. Our system maintains your master profile as the single source of truth.",
+                    title: "Build Your Master Resume",
+                    desc: "Add your work history, education, projects, and skills once via the structured form — or upload an existing PDF/DOCX on Pro.",
                   },
                   {
                     step: "02",
                     title: "Paste the Target Job Post",
-                    desc: "Our AI extracts core competencies, required experience, and ATS keywords to emphasize.",
+                    desc: "AI aligns your real experience and supported terminology to the role's priorities without inventing metrics or qualifications.",
                   },
                   {
                     step: "03",
-                    title: "Review & Export PDF",
-                    desc: "Preview across 6 ATS-safe templates, make any instant edits, and export directly to clean PDF.",
+                    title: "Preview, Save & Export PDF",
+                    desc: "Switch between 6 clean templates, save the tailored version to your history, and download a ready-to-submit PDF.",
                   },
                 ].map((item, i) => (
                   <div key={i} className="flex gap-5 items-start">
@@ -291,7 +300,7 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Visual preview card */}
+            {/* Honest workflow preview card */}
             <div className="relative">
               <div className="absolute -inset-1 rounded-3xl bg-gradient-to-r from-indigo-500/20 to-cyan-500/20 blur-xl opacity-50" />
               <div className="relative glass-card rounded-2xl p-6 border border-white/[0.08] shadow-2xl">
@@ -300,24 +309,24 @@ export default function Home() {
                     <span className="w-2.5 h-2.5 rounded-full bg-rose-500/60 inline-block" />
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-500/60 inline-block" />
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/60 inline-block" />
-                    <span className="text-xs text-slate-400 font-mono ml-2">resume-studio.ats</span>
+                    <span className="text-xs text-slate-400 font-mono ml-2">resume-studio</span>
                   </div>
-                  <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
-                    Match 98%
+                  <span className="text-[11px] font-semibold text-cyan-300 bg-cyan-500/10 px-2.5 py-0.5 rounded-full border border-cyan-500/20">
+                    Live Preview · PDF Ready
                   </span>
                 </div>
 
                 <div className="space-y-3 font-mono text-xs">
                   <div className="p-3 rounded-lg bg-white/[0.02] border border-white/[0.04]">
-                    <span className="text-indigo-400 font-semibold">Target:</span>{" "}
-                    <span className="text-slate-300">Senior Full-Stack Engineer @ TechCorp</span>
+                    <span className="text-indigo-400 font-semibold">1. Master Profile:</span>{" "}
+                    <span className="text-slate-300">Single source of truth for roles, dates, skills &amp; education</span>
                   </div>
                   <div className="p-3 rounded-lg bg-white/[0.02] border border-white/[0.04]">
-                    <span className="text-cyan-400 font-semibold">Key Highlights:</span>{" "}
-                    <span className="text-slate-300">Next.js 16, TypeScript, Distributed Systems, Cloud Architecture</span>
+                    <span className="text-cyan-400 font-semibold">2. Tailored Output:</span>{" "}
+                    <span className="text-slate-300">Re-ordered bullets &amp; matched skills grounded in your real history</span>
                   </div>
                   <div className="p-3 rounded-lg bg-emerald-500/5 border border-emerald-500/15 text-emerald-300">
-                    ✓ 12 relevant ATS keywords successfully integrated
+                    ✓ Saved to Resume History · Exportable across 6 ATS-friendly PDF templates
                   </div>
                 </div>
               </div>
@@ -332,10 +341,10 @@ export default function Home() {
           <div className="glass-card rounded-3xl p-10 sm:p-14 text-center relative overflow-hidden border border-white/[0.08]">
             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[500px] h-[200px] bg-gradient-to-r from-indigo-500/20 to-cyan-500/20 rounded-full blur-3xl pointer-events-none -z-10" />
             <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight mb-4">
-              Ready to Upgrade Your Job Search?
+              Ready to Tailor Your Next Application?
             </h2>
             <p className="text-sm sm:text-base text-slate-400 mb-8 max-w-xl mx-auto leading-relaxed">
-              Create your tailored resume today. No credit card required to get started.
+              Sign in with a 6-digit email code and start generating tailored resumes right away. No credit card required.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
               <Link

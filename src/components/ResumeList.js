@@ -75,15 +75,18 @@ export default function ResumeList({
       });
 
       if (response.ok) {
+        success("Resume details updated.");
         if (onUpdateResume) {
           onUpdateResume();
         }
         cancelEditing();
       } else {
-        console.error("Failed to update resume");
+        const data = await response.json().catch(() => ({}));
+        toastError(data.error || "Failed to update resume details. Please try again.");
       }
     } catch (error) {
       console.error("Error updating resume:", error);
+      toastError("Could not update resume details. Please check your connection and try again.");
     } finally {
       setSavingId(null);
     }

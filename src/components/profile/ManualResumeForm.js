@@ -405,7 +405,7 @@ export default function ManualResumeForm({ initialData, onSaved, onDirtyChange }
         body: JSON.stringify({ content: formData }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
         const msg =

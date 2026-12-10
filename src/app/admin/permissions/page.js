@@ -16,18 +16,29 @@ export default function AdminPermissionsPage() {
 
   useEffect(() => {
     Promise.all([
-      fetch('/api/admin/roles').then(r => {
-        if (r.status === 403) { router.push('/dashboard'); return null; }
+      fetch('/api/admin/roles').then(async (r) => {
+        if (r.status === 403 || r.status === 401) { router.push('/dashboard'); return null; }
+        if (!r.ok) {
+          const data = await r.json().catch(() => ({}));
+          throw new Error(data.error || 'Failed to load roles');
+        }
         return r.json();
       }),
-      fetch('/api/admin/permissions').then(r => {
-        if (r.status === 403) { router.push('/dashboard'); return null; }
+      fetch('/api/admin/permissions').then(async (r) => {
+        if (r.status === 403 || r.status === 401) { router.push('/dashboard'); return null; }
+        if (!r.ok) {
+          const data = await r.json().catch(() => ({}));
+          throw new Error(data.error || 'Failed to load permissions');
+        }
         return r.json();
       }),
     ]).then(([rolesData, permData]) => {
       if (rolesData) setRoles(rolesData.roles || []);
       if (permData) setPermissions(permData.permissions || []);
-    }).catch(err => console.error(err))
+    }).catch((err) => {
+      console.error(err);
+      setMessage({ type: 'error', text: err.message || 'Failed to load roles and permissions.' });
+    })
     .finally(() => setLoading(false));
   }, [router]);
 
@@ -56,7 +67,7 @@ export default function AdminPermissionsPage() {
         setMessage({ type: 'success', text: `${role.name} permission updated` });
         await refetchAuth();
       } else {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         setMessage({ type: 'error', text: data.error || 'Failed to update' });
       }
     } catch (err) {

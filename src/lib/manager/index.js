@@ -247,7 +247,7 @@ export function managerTrackerScript() {
   const analyticsKey = managerClientConfig.analyticsKey;
   if (!endpoint || !appId || !analyticsKey) return null;
   return {
-    src: `${endpoint}/t.js?v=1`,
+    src: `${endpoint.replace(/\/+$/, '')}/t.js?v=1`,
     appId,
     key: analyticsKey,
   };

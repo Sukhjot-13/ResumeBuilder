@@ -117,7 +117,15 @@ DEEPSEEK_API_KEY=REPLACE_WITH_DEEPSEEK_KEY
 # AI_TASK_GATEKEEPER=gemini:YOUR_SUPPORTED_MODEL_ID
 ```
 
-Generate each signing secret separately with `openssl rand -hex 32`. Secrets and
+#### Copy-paste command to generate required secret tokens
+
+Run this in your terminal to generate ready-to-paste `ACCESS_TOKEN_SECRET` and `REFRESH_TOKEN_SECRET` lines for `.env.local` (or Vercel env vars):
+
+```bash
+node -e "const c = require('crypto'); console.log('ACCESS_TOKEN_SECRET=' + c.randomBytes(32).toString('hex') + '\nREFRESH_TOKEN_SECRET=' + c.randomBytes(32).toString('hex'));"
+```
+
+*(Alternatively with OpenSSL: `openssl rand -hex 32` run twice, once per secret.)* Secrets and
 provider credentials remain server-side. `NEXT_PUBLIC_*` values are included in browser
 output at build time, so changes require a rebuild/redeploy.
 
